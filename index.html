@@ -22,12 +22,15 @@ button:active{transform:scale(.95)}
 #box .big{font-size:60px}
 .el{display:flex;gap:8px;align-items:center;font-weight:700}
 .el i{display:block;height:14px;border-radius:7px;background:#66e5e9}
+.q{color:#66e5e9;text-decoration:underline dotted;cursor:pointer}
+#tip{color:#ffd37c;font-size:14px;min-height:20px}
 input{width:100%;font-size:26px;text-align:center;padding:10px;border-radius:12px;border:2px solid #66e5e9;background:#070b1a;color:#fff}
 </style></head><body>
 <div id="app">
  <div class="row">🔋<div class="bar"><div id="fill"></div></div><b id="bat"></b></div>
  <div class="row" id="goals"><span id="g0">🛠️</span><span id="g1">💧</span><span id="g2">🚀</span></div>
  <div id="say"></div>
+ <button id="hint">💡 Қайда барамын?</button>
  <canvas id="c" width="560" height="560"></canvas>
  <div id="pad">
   <span></span><button data-d="0,-1">▲</button><span></span>
@@ -68,10 +71,18 @@ function draw(){
   g.font='44px serif';g.fillStyle='#fff';
   if(it&&(seen||it.t==='ship'))g.fillText(it.t==='lake'&&S.water?'🐟':ICON[it.t],x*C+40,y*C+43);
  }
+ if(S.hint){const t=S.hint;g.strokeStyle='#ffd37c';g.lineWidth=7;g.strokeRect(t.x*C+6,t.y*C+6,C-12,C-12);g.fillStyle='#ffd37c';g.fillText('⭐',t.x*C+40,t.y*C+43)}
  g.font='52px serif';g.fillText('🤖',S.x*C+40,S.y*C+43);
  $('fill').style.width=S.bat+'%';$('fill').style.background=S.bat>30?'#75e3ae':'#ff6f7a';$('bat').textContent=S.bat;
  $('g0').className=S.hull?'ok':'';$('g1').className=S.water?'ok':'';$('g2').className=S.done?'ok':'';
 }
+const HELP={'Темір':'Темір (Fe): берік металл. Оны темір кенінен алады.','Қуат':'Қуат P (ватт): құрылғы секундына қанша энергия беретінін көрсетеді. P = U × I.','Сорбент':'Сорбент: майды өзіне сіңіріп алатын материал.','Ион':'Ион: заряды бар бөлшек. Ион сүзгісі еріген металдарды ұстайды.'};
+const q=(w,key)=>`<span class="q" data-help="${key}">${w}</span>`;
+$('box').addEventListener('click',e=>{const k=e.target.dataset.help;if(!k)return;let t=$('tip');if(!t){t=document.createElement('div');t.id='tip';e.target.parentNode.after(t)}t.textContent=HELP[k]});
+$('hint').onclick=()=>{let t;if(S.bat<25)t='sun';else if(!S.hull)t='rock';else if(!S.water)t='lake';else t='ship';
+ const near=a=>Math.abs(a.x-S.x)+Math.abs(a.y-S.y);
+ let list=S.items.filter(i=>i.t===t);if(t==='rock')list=list.filter(i=>i.rock.fe);
+ S.hint=list.sort((a,b)=>near(a)-near(b))[0];say({sun:'Заряд аз: ⭐ белгісіндегі станцияға бар.',rock:'⭐ белгісінде темірі бар тас болуы мүмкін.',lake:'⭐ белгісіндегі көлді тазарт.',ship:'Зымыранға қайт!'}[t]);S.miss+=.5;draw()};
 function open(html){$('box').innerHTML=html;$('win').style.display='flex'}
 function close(){$('win').style.display='none'}
 function btn(text,fn,cls){const b=document.createElement('button');b.textContent=text;b.className=cls||'';b.onclick=fn;$('box').appendChild(b);return b}
@@ -80,7 +91,7 @@ function lose(){open('<div class="big">🪫</div><h2>Батарея бітті</
 function move(dx,dy){
  if($('win').style.display==='flex')return;
  const x=S.x+dx,y=S.y+dy;if(x<0||y<0||x>=N||y>=N)return;
- S.x=x;S.y=y;look();beep(300);
+ S.x=x;S.y=y;if(S.hint&&S.hint.x===x&&S.hint.y===y)S.hint=null;look();beep(300);
  const it=S.items.find(i=>i.x===x&&i.y===y);
  if(!use(it&&it.t==='hole'?9:3))return;
  if(!it){say(S.bat<20?'Заряд аз! ☀️ ізде.':Math.random()<.5?'Алға!':'Қараңғы жерлерді зертте.');return}
@@ -92,34 +103,35 @@ function move(dx,dy){
 }
 function scan(it){
  if(!use(3))return;
- open('<div class="big">🔬</div><h3>Үлгінің құрамы</h3>'+it.rock.els.map(([e,p])=>`<div class="el"><span style="width:28px">${e}</span><i style="width:${p*2}px"></i>${p}%</div>`).join('')+'<p>Темір алуға жарай ма?</p>');
- btn('⛏️ Аламын',()=>{if(it.rock.fe){S.hull=true;S.items.splice(S.items.indexOf(it),1);result('🛠️',it.rock.name,'Одан темір алынып, корпус жөнделді.')}else{S.miss++;result('❌',it.rock.name,'Мұнда темір (Fe) жоқ.');use(8)}},'main');
+ open('<div class="big">🔬</div><h3>Үлгінің құрамы</h3>'+it.rock.els.map(([e,p])=>`<div class="el"><span style="width:28px">${e}</span><i style="width:${p*2}px"></i>${p}%</div>`).join('')+'<p>'+q('Темір','Темір')+' алуға жарай ма?</p>');
+ btn('⛏️ Аламын',()=>{if(it.rock.fe){S.hull=true;S.items.splice(S.items.indexOf(it),1);result('🛠️',it.rock.name,'✅ Fe бар! Неге жарайды: гематиттің 70%-ы темір. Fe₂O₃ + 3CO → 2Fe + 3CO₂, яғни көміртек тотығы оттекті тартып алып, темір қалады.')}else{S.miss++;result('❌',it.rock.name,'Мұнда темір (Fe) жоқ.');use(8)}},'main');
  btn('Қалдыру',close);
 }
 function result(icon,title,text){beep(icon==='❌'?120:700);open(`<div class="big">${icon}</div><h3>${title}</h3><p>${text}</p>`);btn('Жалғастыру',()=>{close();draw()},'main');draw()}
 function charge(){
  if(S.bat>=90){say('Батарея толық дерлік.');return}
  const U=[6,12,18,24][rnd(4)],I=2+rnd(4);
- open(`<div class="big">☀️</div><h3>Зарядтау</h3><p>U = ${U} В, I = ${I} А<br><b>Қуат P неше ватт?</b></p><input id="ans" type="number" inputmode="numeric">`);
- btn('⚡ Қосу',()=>{if(Number($('ans').value)===U*I){S.bat=100;result('🔋',`${U*I} Вт`,'Батарея толды!')}else{S.miss++;result('❌','Қате','P = U × I. Станцияға қайта кіріп көр.')}},'main');
+ open(`<div class="big">☀️</div><h3>Зарядтау</h3><p>U = ${U} В, I = ${I} А<br><b>${q('Қуат','Қуат')} P неше ватт?</b></p><input id="ans" type="number" inputmode="numeric">`);
+ btn('⚡ Қосу',()=>{if(Number($('ans').value)===U*I){S.bat=100;result('🔋',`${U*I} Вт`,`✅ P = U × I = ${U} × ${I} = ${U*I} Вт. Батарея толды!`)}else{S.miss++;result('❌','Қате','P = U × I. Станцияға қайта кіріп көр.')}},'main');
  btn('Кейін',close);
 }
 function water(){
  const right=['Тор','Сорбент','Ион сүзгісі'],why=['Алдымен ірі қоқыс.','Енді су бетіндегі мұнай.','Соңында еріген металл иондары.'];let step=0;
  const show=msg=>{
-  open(`<div class="big">${['🗑️','🛢️','🧪'][step]}</div><h3>${['Суда қоқыс бар','Су бетінде мұнай бар','Суда еріген металл бар'][step]}</h3><p>${msg||'Қай құралды қолданасың?'}</p>`);
-  mix([...right]).forEach(n=>btn(n,()=>{if(n!==right[step]){S.miss++;beep(120);if(use(5))show('❌ Бұл емес. '+why[step]);return}beep(700);if(++step<3)show();else{S.water=true;result('🐟','Көл тазарды!','Су қайта тіршілікке жарайды.')}}));
+  open(`<div class="big">${['🗑️','🛢️','🧪'][step]}</div><h3>${['Суда қоқыс бар','Су бетінде мұнай бар','Суда еріген металл бар'][step]}</h3><p>${msg||'Қай құралды қолданасың?'}</p><p>${q('Сорбент деген не?','Сорбент')} · ${q('Ион деген не?','Ион')}</p>`);
+  mix([...right]).forEach(n=>btn(n,()=>{if(n!==right[step]){S.miss++;beep(120);if(use(5))show('❌ Бұл емес. '+why[step]);return}beep(700);if(++step<3)show();else{S.water=true;result('🐟','Көл тазарды!','✅ Тор қоқысты ұстады → сорбент майды сіңірді → ион сүзгісі еріген металды ұстады. Алдымен ірі, соңында ең ұсақ ластаушы.')}}));
   btn('Кейін',close);
  };show();
 }
 function ship(){
  if(!(S.hull&&S.water)){say(!S.hull?'Әлі темір керек. 🪨 тастарды тексер.':'Әлі көл тазартылмады. 💧 ізде.');return}
- S.done=true;draw();const stars=S.miss===0?3:S.miss<3?2:1;
- open(`<div class="big">🚀</div><h2>Миссия орындалды!</h2><div class="big">${'⭐'.repeat(stars)}</div><p>Қате саны: ${S.miss}. Қалған заряд: ${S.bat}</p>`);btn('Қайта ойнау',newGame,'main');
+ S.done=true;draw();const stars=S.miss===0?3:S.miss<3?2:1;S.hint=null;
+ open(`<div class="big">🚀</div><h2>Миссия орындалды!</h2><div class="big">${'⭐'.repeat(stars)}</div><p>Қате мен кеңес: ${Math.ceil(S.miss)}. Қалған заряд: ${S.bat}</p>`);btn('Қайта ойнау',newGame,'main');
 }
 document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>move(...b.dataset.d.split(',').map(Number)));
 addEventListener('keydown',e=>{const d={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];if(d){e.preventDefault();move(...d)}});
 cv.onclick=e=>{const r=cv.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*N),y=Math.floor((e.clientY-r.top)/r.height*N);if(Math.abs(x-S.x)+Math.abs(y-S.y)===1)move(x-S.x,y-S.y)};
 newGame();
-open('<div class="big">🚀💥</div><h2>ASTRA</h2><p>Бейтаныс ғаламшарға апатты қондың.<br>🛠️ Темір тап · 💧 Көлді тазарт · 🚀 Қайтып кел</p>');btn('Бастау',close,'main');
+const INTRO=[['🚀💥','Апатты қону!','Зымыранға темір керек, ал көл лас.'],['🤖','Қалай жүремін?','Төмендегі ▲ ▼ ◀ ▶ түймелерін бас. Қараңғы жерлер біртіндеп ашылады.'],['🔋','Заряд','Әр қадам заряд жейді. ☀️ станциясында зарядта, 🕳️ шұңқырдан айнал.'],['💡','Адассаң','«Қайда барамын?» түймесін бас. ⭐ жол көрсетеді.']];
+let n=0;(function intro(){const [i,t,x]=INTRO[n];open(`<div class="big">${i}</div><h2>${t}</h2><p>${x}</p>`);btn(n<INTRO.length-1?'Келесі →':'Бастау',()=>{if(++n<INTRO.length)intro();else close()},'main')})();
 </script></body></html>
